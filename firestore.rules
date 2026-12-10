@@ -1,0 +1,246 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 60 &&
+             data.plan in ['FREE', 'PRO'] &&
+             data.dailyPromptCount is int && data.dailyPromptCount >= 0 && data.dailyPromptCount <= 10000 &&
+             data.cooldownUntilMillis is int && data.cooldownUntilMillis >= 0 &&
+             (!('lastName' in data) || (data.lastName is string && data.lastName.size() <= 60)) &&
+             (!('username' in data) || (data.username is string && data.username.size() <= 40)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 300)) &&
+             (!('avatarUri' in data) || (data.avatarUri is string && data.avatarUri.size() <= 500)) &&
+             (!('indriventId' in data) || (data.indriventId is string && data.indriventId.size() <= 40)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.projectId is string && data.projectId.size() <= 128 &&
+             data.lastMessagePreview is string && data.lastMessagePreview.size() <= 240 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data, userId, conversationId) {
+      return data.userId is string && data.userId == userId &&
+             data.conversationId is string && data.conversationId == conversationId &&
+             data.role in ['user', 'model'] &&
+             data.content is string && data.content.size() <= 50000 &&
+             data.attachmentName is string && data.attachmentName.size() <= 200 &&
+             data.attachmentType is string && data.attachmentType.size() <= 40 &&
+             data.searchUsed is bool &&
+             data.reasonUsed is bool &&
+             (!('generatedImagePath' in data) || (data.generatedImagePath is string && data.generatedImagePath.size() <= 500)) &&
+             (!('generatedImagePrompt' in data) || (data.generatedImagePrompt is string && data.generatedImagePrompt.size() <= 1000)) &&
+             (!('retrievedImagesJson' in data) || (data.retrievedImagesJson is string && data.retrievedImagesJson.size() <= 8000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidFeedback(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.conversationId is string && isValidId(data.conversationId) &&
+             data.messageId is string && isValidId(data.messageId) &&
+             data.rating in ['LIKE', 'DISLIKE'] &&
+             data.complaint is string && data.complaint.size() <= 1000 &&
+             data.explanation is string && data.explanation.size() <= 2000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidMemory(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 500 &&
+             data.enabled is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProject(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.instructions is string && data.instructions.size() <= 4000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLibraryItem(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.itemType in ['IMAGE', 'FILE', 'ASSET'] &&
+             data.prompt is string && data.prompt.size() <= 1000 &&
+             data.localPath is string && data.localPath.size() <= 500 &&
+             data.favorite is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'firstName', 'plan', 'dailyPromptCount', 'cooldownUntilMillis', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'firstName', 'lastName', 'username', 'bio', 'avatarUri', 'plan', 'dailyPromptCount', 'cooldownUntilMillis', 'indriventId', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['firstName', 'lastName', 'username', 'bio', 'avatarUri', 'dailyPromptCount', 'cooldownUntilMillis', 'indriventId', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /conversations/{conversationId} {
+        allow get: if isOwner(userId) && isValidId(conversationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(conversationId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'projectId', 'lastMessagePreview', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'projectId', 'lastMessagePreview', 'createdAt', 'updatedAt']) &&
+                         isValidConversation(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(conversationId) &&
+                         isValidConversation(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'projectId', 'lastMessagePreview', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(conversationId);
+
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+          allow list: if isOwner(userId) && isValidId(conversationId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(conversationId) &&
+                           isValidId(messageId) &&
+                           incoming().keys().hasAll(['userId', 'conversationId', 'role', 'content', 'attachmentName', 'attachmentType', 'searchUsed', 'reasonUsed', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'conversationId', 'role', 'content', 'attachmentName', 'attachmentType', 'searchUsed', 'reasonUsed', 'generatedImagePath', 'generatedImagePrompt', 'retrievedImagesJson', 'createdAt']) &&
+                           isValidMessage(incoming(), userId, conversationId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(conversationId) &&
+                           isValidId(messageId) &&
+                           isValidMessage(incoming(), userId, conversationId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().conversationId == existing().conversationId &&
+                           incoming().role == existing().role &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['content', 'generatedImagePath', 'generatedImagePrompt']);
+
+          allow delete: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+        }
+      }
+
+      match /memories/{memoryId} {
+        allow get: if isOwner(userId) && isValidId(memoryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(memoryId) &&
+                         incoming().keys().hasAll(['userId', 'category', 'content', 'enabled', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'category', 'content', 'enabled', 'createdAt', 'updatedAt']) &&
+                         isValidMemory(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(memoryId) &&
+                         isValidMemory(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['category', 'content', 'enabled', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(memoryId);
+      }
+
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'description', 'instructions', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'description', 'instructions', 'createdAt', 'updatedAt']) &&
+                         isValidProject(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         isValidProject(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'instructions', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+
+      match /library/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'itemType', 'prompt', 'localPath', 'favorite', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'itemType', 'prompt', 'localPath', 'favorite', 'createdAt']) &&
+                         isValidLibraryItem(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidLibraryItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'favorite']);
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      match /feedback/{feedbackId} {
+        allow get: if isOwner(userId) && isValidId(feedbackId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(feedbackId) &&
+                         incoming().keys().hasAll(['userId', 'conversationId', 'messageId', 'rating', 'complaint', 'explanation', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'conversationId', 'messageId', 'rating', 'complaint', 'explanation', 'createdAt']) &&
+                         isValidFeedback(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(feedbackId);
+      }
+    }
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile, active plan, and usage counters for I.COM.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching owner" },
+        "firstName": { "type": "string", "description": "Required first name" },
+        "lastName": { "type": "string", "description": "Optional last name" },
+        "username": { "type": "string", "description": "Optional INDRIVENT username" },
+        "bio": { "type": "string", "description": "Optional user bio" },
+        "avatarUri": { "type": "string", "description": "Optional local or profile avatar URI" },
+        "plan": { "type": "string", "enum": ["FREE", "PRO"], "description": "Subscription tier" },
+        "dailyPromptCount": { "type": "integer", "description": "Daily prompt counter for Free plan" },
+        "cooldownUntilMillis": { "type": "integer", "description": "Epoch millis when 2h45m cooldown ends" },
+        "indriventId": { "type": "string", "description": "Linked INDRIVENT ID if configured" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "firstName", "plan", "dailyPromptCount", "cooldownUntilMillis", "createdAt", "updatedAt"]
+    },
+    "CloudConversation": {
+      "title": "CloudConversation",
+      "description": "A user chat thread optionally linked to a project.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching owner" },
+        "title": { "type": "string", "description": "Conversation title" },
+        "projectId": { "type": "string", "description": "Optional parent project ID or empty string" },
+        "lastMessagePreview": { "type": "string", "description": "Latest message preview text" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "title", "projectId", "lastMessagePreview", "createdAt", "updatedAt"]
+    },
+    "CloudMessage": {
+      "title": "CloudMessage",
+      "description": "A single message inside a conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching owner" },
+        "conversationId": { "type": "string", "description": "Parent conversation ID" },
+        "role": { "type": "string", "enum": ["user", "model"], "description": "Sender role" },
+        "content": { "type": "string", "description": "Message text content" },
+        "attachmentName": { "type": "string", "description": "Optional attachment filename" },
+        "attachmentType": { "type": "string", "description": "Optional attachment MIME/type" },
+        "searchUsed": { "type": "boolean", "description": "Whether web search mode was used" },
+        "reasonUsed": { "type": "boolean", "description": "Whether deep reasoning mode was used" },
+        "generatedImagePath": { "type": "string", "description": "Optional local path to generated artwork" },
+        "generatedImagePrompt": { "type": "string", "description": "Optional image generation prompt" },
+        "retrievedImagesJson": { "type": "string", "description": "Optional JSON array of retrieved web image metadata" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" }
+      },
+      "required": ["userId", "conversationId", "role", "content", "attachmentName", "attachmentType", "searchUsed", "reasonUsed", "createdAt"]
+    },
+    "CloudMemory": {
+      "title": "CloudMemory",
+      "description": "Long-term user memory item for personalized I.COM responses.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching owner" },
+        "category": { "type": "string", "description": "Memory category (Preference, Name, Project, Style, Fact)" },
+        "content": { "type": "string", "description": "Memory detail" },
+        "enabled": { "type": "boolean", "description": "Whether this memory is active" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "category", "content", "enabled", "createdAt", "updatedAt"]
+    },
+    "CloudProject": {
+      "title": "CloudProject",
+      "description": "Independent project workspace with custom instructions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching owner" },
+        "name": { "type": "string", "description": "Project title" },
+        "description": { "type": "string", "description": "Project summary" },
+        "instructions": { "type": "string", "description": "System instructions for chats in this project" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "name", "description", "instructions", "createdAt", "updatedAt"]
+    },
+    "CloudLibraryItem": {
+      "title": "CloudLibraryItem",
+      "description": "Saved image, file, or favorite asset metadata in the Library.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching owner" },
+        "title": { "type": "string", "description": "Item title" },
+        "itemType": { "type": "string", "enum": ["IMAGE", "FILE", "ASSET"], "description": "Library item category" },
+        "prompt": { "type": "string", "description": "Prompt or description" },
+        "localPath": { "type": "string", "description": "Device file path or URI" },
+        "favorite": { "type": "boolean", "description": "Favorite flag" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" }
+      },
+      "required": ["userId", "title", "itemType", "prompt", "localPath", "favorite", "createdAt"]
+    },
+    "CloudFeedback": {
+      "title": "CloudFeedback",
+      "description": "User rating and optional complaint/explanation feedback for an AI response.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching owner" },
+        "conversationId": { "type": "string", "description": "Parent conversation ID" },
+        "messageId": { "type": "string", "description": "Target assistant message ID" },
+        "rating": { "type": "string", "enum": ["LIKE", "DISLIKE"], "description": "Thumbs up or down" },
+        "complaint": { "type": "string", "description": "Optional complaint title" },
+        "explanation": { "type": "string", "description": "Optional detailed explanation" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" }
+      },
+      "required": ["userId", "conversationId", "messageId", "rating", "complaint", "explanation", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile root document"
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/CloudConversation" },
+      "description": "User chat conversations"
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/CloudMessage" },
+      "description": "Messages inside a user conversation"
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/CloudMemory" },
+      "description": "Long-term user memories"
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/CloudProject" },
+      "description": "User independent AI projects"
+    },
+    "/users/{userId}/library/{itemId}": {
+      "schema": { "$ref": "#/entities/CloudLibraryItem" },
+      "description": "User library items"
+    },
+    "/users/{userId}/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/CloudFeedback" },
+      "description": "User response ratings and complaints"
+    }
+  }
+}

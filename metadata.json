@@ -1,0 +1,6 @@
+{
+  "name": "I.COM",
+  "description": "I.COM — Artificial Intelligence by INDRIVENT.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
